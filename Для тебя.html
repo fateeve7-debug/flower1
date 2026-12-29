@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Для тебя</title>
+<meta name="claude:search" content="Анимация «для тебя»: розовый цветок из букв распускается, вращается и рассыпается на частицы, а снизу прокручивается код в окне редактора. ASCII-цветок, открытка.">
+<style>
+:root{color-scheme:dark;--bg:#000;--win:#0d0f13;--line:#1b1f27;--text:#c9d1d9;--dim:#4d5563}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+body{box-sizing:border-box;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);display:flex;flex-direction:column;align-items:center;font:11px/18px ui-monospace,Menlo,Consolas,monospace;color:var(--text)}
+#stage{flex:1;min-height:0;width:100%;position:relative}
+canvas{position:absolute;inset:0;margin:auto}
+#glow{filter:blur(6px);mix-blend-mode:screen;pointer-events:none}
+#win{width:min(94vw,520px);background:var(--win);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+#bar{display:flex;gap:6px;align-items:center;padding:8px 12px;color:var(--dim);border-bottom:1px solid var(--line)}
+#bar i{width:9px;height:9px;border-radius:50%;background:#ff5f57}#bar i+i{background:#febc2e}#bar i+i+i{background:#28c840}
+pre{margin:0;height:108px;overflow:hidden;padding:4px 0;font:inherit}
+pre div{white-space:pre;padding:0 10px}pre div.on{background:#171b23}
+pre b{font-weight:400;color:var(--dim);display:inline-block;width:24px}
+.k{color:#ff7b9c}.n{color:#e3b866}.s{color:#9ece6a}
+</style></head><body>
+<div id="stage"><canvas id="c"></canvas><canvas id="glow"></canvas></div>
+<div id="win"><div id="bar"><i></i><i></i><i></i>&nbsp;bloom.py — main()</div><pre id="code"></pre></div>
+<script>
+const WORD = "для*тебя*";   // ← сюда можно вписать имя, например "аня*"
+const CODE = `import math
+
+LAYERS = [(8, 1.00), (7, 0.82), (6, 0.62), (5, 0.42)]
+
+def petal(layer, i, u, v, bloom):
+    k, length = LAYERS[layer]
+    phi = 2 * math.pi * i / k + layer * 0.7
+    tilt = mix(1.5, 0.2 + layer * 0.3, ease(bloom))
+    width = length * math.sin(math.pi * u) ** 0.6
+    return rotate(phi, along(u * length, tilt), v * width)
+
+def shade(normal, light=(-0.45, -0.70, 0.55)):
+    diffuse = max(0.0, dot(normal, light))
+    return 0.10 + 0.78 * diffuse
+
+def render(screen, t):
+    bloom = ease((t - 0.7) / 4.3)
+    for layer, (k, _) in enumerate(LAYERS):
+        for i in range(k):
+            for u, v in grid(16, 13):
+                p = petal(layer, i, u, v, bloom)
+                x, y, depth = project(p, yaw=t * 0.45)
+                screen.put(x, y, depth, pink(shade(p)))
+
+def main():
+    screen = Screen(title="для тебя:")
+    while screen.open:
+        render(screen, screen.time % 15)`.split("\n");
+
+const code = document.getElementById("code");
+code.innerHTML = CODE.map((l,i)=>"<div><b>"+(i+1)+"</b>"+l.replace(/("[^"]*")|\b(import|def|return|for|in|while)\b|(\b\d+\.?\d*\b)/g,
+  (m,s,k)=>`<span class="${s?"s":k?"k":"n"}">${m}</span>`)+"</div>").join("");
+
+const c=document.getElementById("c"), g=document.getElementById("glow"),
+      x=c.getContext("2d"), gx=g.getContext("2d");
+let S, cell, N=68, dpr;
+function size(){
+  const st=document.getElementById("stage");
+  S=Math.min(st.clientWidth, st.clientHeight, 640); dpr=Math.min(devicePixelRatio||1,2); cell=S/N;
+  for(const e of [c,g]){e.width=e.height=S*dpr; e.style.width=e.style.height=S+"px";}
+  x.setTransform(dpr,0,0,dpr,0,0);
+  x.font=`700 ${cell*1.35}px ui-monospace,Menlo,monospace`; x.textAlign="center"; x.textBaseline="middle";
+}
+addEventListener("resize",size); size();
+
+const clamp=v=>Math.max(0,Math.min(1,v)), ease=v=>(v=clamp(v))*v*(3-2*v);
+const LAYERS=[[7,1,.22],[6,.86,.55],[5,.66,.9],[4,.46,1.2]];
+const Z=new Float32Array(N*N), C=new Array(N*N);
+
+function point(l,i,u,v,b){
+  const [k,L,open]=LAYERS[l], phi=2*Math.PI*i/k+l*.7;
+  const el=1.5+(open-1.5)*b, a=el+.55*(1-u)*b-.15;
+  const w=Math.pow(Math.sin(Math.PI*(u*.8+.14)),.6)*L*(.22+.3*b)*(1+l*.06);
+  const r=.06+u*L*Math.cos(a), side=v*w;
+  const z=u*L*Math.sin(a)+v*v*w*.45+l*.04+.04*Math.sin(v*5+i)*u;
+  return [r*Math.cos(phi)-side*Math.sin(phi), r*Math.sin(phi)+side*Math.cos(phi), z];
+}
+function render(t){
+  const b=ease((t-.7)/4.3), yaw=t*.3, ca=Math.cos(yaw), sa=Math.sin(yaw),
+        ct=Math.cos(1), st=Math.sin(1), grow=(.5+.5*ease(t/3))*N*.43;
+  Z.fill(-1e9); C.fill(null);
+  const view=p=>{const X=p[0]*ca-p[1]*sa, Y=p[0]*sa+p[1]*ca; return [X, p[2]*ct-Y*st, Y*ct+p[2]*st];};
+  for(let l=0;l<4;l++) for(let i=0;i<LAYERS[l][0];i++)
+  for(let a=0;a<=34;a++) for(let q=0;q<=30;q++){
+    const u=a/34, v=q/15-1, p=view(point(l,i,u,v,b));
+    const col=Math.round(N/2+p[0]*grow), row=Math.round(N*.57-p[1]*grow), id=row*N+col;
+    if(col<0||col>=N||row<0||row>=N||p[2]<=Z[id]) continue;
+    const P=view(point(l,i,u+.03,v,b)), Q=view(point(l,i,u,v+.07,b));
+    const e=[P[0]-p[0],P[1]-p[1],P[2]-p[2]], f=[Q[0]-p[0],Q[1]-p[1],Q[2]-p[2]];
+    let n=[e[1]*f[2]-e[2]*f[1], e[2]*f[0]-e[0]*f[2], e[0]*f[1]-e[1]*f[0]];
+    const m=Math.hypot(...n)||1; const flip=n[2]<0?-1:1;
+    const d=Math.max(0,flip*(-.45*n[0]+.6*n[1]+.66*n[2])/m);
+    const edge=Math.abs(v)>.86||u>.93;
+    let s=.08+.75*d*d+(edge?.25:0); s*=.35+.65*ease(u*1.8);
+    Z[id]=p[2];
+    C[id]= s>.82?"#fff0f7": s>.64?"#ff9ccc": s>.42?"#ff2d8a": s>.24?"#c4105f":"#6e0a38";
+  }
+  const cy=Math.round(N*.57-view([0,0,.3])[1]*grow);
+  if(b>.6) C[cy*N+N/2]="#ffe27a";
+}
+
+let parts=[], start=performance.now(), last=start, line=-1;
+function frame(now){
+  const t=((now-start)/1000)%15, dt=Math.min(.05,(now-last)/1000); last=now;
+  x.clearRect(0,0,S,S);
+  if(t<11.5){
+    parts=[]; render(t);
+    for(let id=0;id<N*N;id++) if(C[id]){
+      const col=id%N,row=id/N|0;
+      x.fillStyle=C[id]; x.fillText(WORD[(col+row*3)%WORD.length],(col+.5)*cell,(row+.5)*cell);
+    }
+  } else {
+    if(!parts.length){
+      for(let id=0;id<N*N;id++) if(C[id]){
+        const col=id%N,row=id/N|0;
+        parts.push({x:(col+.5)*cell,y:(row+.5)*cell,c:C[id],ch:WORD[(col+row*3)%WORD.length],
+          vx:0,vy:(Math.random()-.5)*30,ph:Math.random()*6,wait:(1-col/N)*1.6,life:1});
+      }
+    }
+    for(const p of parts){
+      if(t-11.5>p.wait){p.vx+=60*dt; p.x+=p.vx*dt; p.y+=(p.vy+Math.sin(t*3+p.ph)*18)*dt; p.life-=dt/1.7;}
+      if(p.life>0){x.globalAlpha=p.life; x.fillStyle=p.c; x.fillText(p.ch,p.x,p.y);}
+    }
+    x.globalAlpha=1;
+  }
+  gx.clearRect(0,0,g.width,g.height); gx.drawImage(c,0,0);
+  const ln=Math.min(CODE.length-1, t/15*CODE.length|0);
+  if(ln!==line){
+    code.children[line]?.classList.remove("on"); line=ln;
+    code.children[ln].classList.add("on"); code.scrollTop=(ln-2)*18;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.getElementById("stage").onclick=()=>{start=last=performance.now(); parts=[];};
+</script></body></html>
